@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>RAG 智能问答系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .upload-btn {
+            padding: 8px 16px;
+            background: #409eff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .select-box {
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        .chat-box {
+            height: 500px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            background: #fafafa;
+        }
+        .message {
+            margin-bottom: 12px;
+            padding: 10px;
+            border-radius: 8px;
+            max-width: 75%;
+        }
+        .user-message {
+            background: #e1f5fe;
+            margin-left: auto;
+        }
+        .bot-message {
+            background: #f1f1f1;
+        }
+        .input-box {
+            display: flex;
+            gap: 10px;
+        }
+        #messageInput {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        #sendBtn {
+            padding: 12px 24px;
+            background: #409eff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        #sendBtn:disabled {
+            background: #ccc;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <button class="upload-btn" onclick="window.open('/document_upload/','_self')">📄 上传文档</button>
+        <select class="select-box" id="docSelect"></select>
+    </div>
+
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-box">
+        <input type="text" id="messageInput" placeholder="请输入你的问题...">
+        <button id="sendBtn">发送</button>
+    </div>
+</div>
+
+<script>
+    let collectionName = "demo";
+
+    // 1. 加载文档列表
+    async function loadDocList() {
+        const res = await fetch('/collection/');
+        const data = await res.json();
+        const select = document.getElementById('docSelect');
+        select.innerHTML = '';
+
+        data.name_list.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            if (name === data.collection_name) option.selected = true;
+            select.appendChild(option);
+        });
+
+        collectionName = data.collection_name;
+    }
+
+    // 2. 切换文档
+    document.getElementById('docSelect').addEventListener('change', async function () {
+        const selected = this.value;
+        await fetch('/collection/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ collection_name: selected })
+        });
+        collectionName = selected;
+        alert(`已切换到文档：${selected}`);
+    });
+
+    // 3. 发送消息
+    async function sendMessage() {
+        const input = document.getElementById('messageInput');
+        const msg = input.value.trim();
+        if (!msg) return;
+
+        // 显示用户消息
+        const chatBox = document.getElementById('chatBox');
+        chatBox.innerHTML += `<div class="message user-message">${msg}</div>`;
+        input.value = '';
+
+        // 发送请求
+        const sendBtn = document.getElementById('sendBtn');
+        sendBtn.disabled = true;
+        try {
+            const res = await fetch('/chat/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: msg })
+            });
+            const data = await res.json();
+            chatBox.innerHTML += `<div class="message bot-message">${data.response}</div>`;
+        } catch (e) {
+            chatBox.innerHTML += `<div class="message bot-message">请求失败：${e}</div>`;
+        }
+        sendBtn.disabled = false;
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById('sendBtn').addEventListener('click', sendMessage);
+    document.getElementById('messageInput').addEventListener('keypress', e => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    // 初始化
+    loadDocList();
+</script>
+</body>
+</html>
